@@ -1,7 +1,7 @@
 # HTTP proxy through WireGuard on MINI-Ubuntu / HTTP-прокси через WireGuard на MINI-Ubuntu
 
-**Status / Статус:** deployed; HTTP-proxy egress revalidation is pending after the VPS Endpoint migration. A read-only test on 2026-12-13 timed out before the Gluetun profile was updated / развёрнуто; проверка исходящего трафика HTTP-прокси после переноса Endpoint VPS ожидает завершения. Проверочный запрос 2026-12-13 до обновления профиля Gluetun завершился тайм-аутом.  
-**Last successful end-to-end verification / Последняя успешная сквозная проверка:** 2026-10-16. VPS WireGuard listen port cross-checked as UDP/443 on 2026-12-13.  
+**Status / Статус:** deployed and operational; the VPS primary Endpoint migration was completed on 2026-12-13. Gluetun is healthy, dependent MTProxy was recreated against the current Gluetun network namespace, and the LAN HTTP proxy returned HTTP 200 from `api.ipify.org` with the VPS egress address / развёрнуто и работает; 2026-12-13 основной Endpoint VPS переключён. Gluetun находится в `healthy`, зависимый MTProxy пересоздан с привязкой к актуальному network namespace Gluetun, а LAN HTTP-прокси получил HTTP 200 от `api.ipify.org` с исходящим IP VPS.  
+**Last verified / Последняя проверка:** 2026-12-13. VPS WireGuard `edge0` listen port cross-checked as UDP/443.  
 **Purpose / Назначение:** record the motivation, architecture, deployed configuration, observed behavior, and safe usage of the LAN HTTP proxy / зафиксировать причины создания, архитектуру, действующую конфигурацию, проверенное поведение и правила использования HTTP-прокси в локальной сети.
 
 > **Public-documentation note / Примечание для публичной документации:** concrete public and LAN host addresses are intentionally redacted. Replace the placeholders with the actual values only in local, uncommitted configuration. / Конкретные публичные и локальные адреса узлов намеренно скрыты. Подставлять фактические значения следует только в локальные конфигурации, не публикуемые в репозитории.
@@ -132,6 +132,19 @@ services:
 - Endpoint — это адрес назначения внешнего UDP-пакета от MINI-Ubuntu к VPS. Он не определяет автоматически публичный IP выхода трафика из VPS: адрес выхода зависит от маршрутизации и SNAT/NAT на VPS. Его нужно отдельно измерять HTTP-запросом через LAN-прокси.
 
 Не переносить в публичную документацию фактические IP-адреса VPS. Перед изменением сверять порт с работающим сервером командой `wg show edge0 listen-port`.
+
+#### Зафиксированное переключение Endpoint (2026-12-13)
+
+Рабочая копия профиля Gluetun была переключена с прежнего публичного адреса VPS на основной WG-IP:
+
+- Основной Endpoint: `<WG_PRIMARY_IPV4>:443`.
+- Резервный адрес сохранён отдельно: `<WG_BACKUP_IPV4>:443`; автоматического failover в одном peer profile нет.
+- Перед заменой создана root-only резервная копия файла профиля с суффиксом `.before-endpoint-<UTC_TIMESTAMP>`.
+- Gluetun пересоздан и перешёл в состояние `healthy`.
+- MTProxy пересоздан после Gluetun; его `NetworkMode=container:<GLUETUN_CONTAINER_ID>` совпал с новым ID Gluetun.
+- Контрольный запрос с MINI-Ubuntu через LAN HTTP proxy на `https://api.ipify.org` завершился HTTP 200 и вернул `<VPS_EGRESS_IPV4>`.
+
+Последний результат подтверждает, что HTTP proxy снова выходит через VPS. Он также отдельно показывает различие между адресом входа в WireGuard (Endpoint Gluetun) и публичным адресом выхода (ответ IP-checker). Реальные IP и имя домена не включать в этот публичный документ.
 
 ### Кратко о Gluetun
 
@@ -398,6 +411,19 @@ The current VPS WireGuard interface `edge0` listens on **UDP/443** (checked with
 - The Endpoint is the destination of MINI-Ubuntu's outer UDP packets. It does not by itself determine the public egress IP of traffic leaving the VPS; that address depends on VPS routing and SNAT/NAT. Measure egress separately with an HTTP request through the LAN proxy.
 
 Do not publish the actual VPS addresses in this repository. Before changing the profile, verify the live server port with `wg show edge0 listen-port`.
+
+#### Recorded Endpoint migration (2026-12-13)
+
+The working Gluetun profile was switched from the previous VPS public address to the primary WG IP:
+
+- Primary Endpoint: `<WG_PRIMARY_IPV4>:443`.
+- The backup address is retained separately as `<WG_BACKUP_IPV4>:443`; a single peer profile does not provide automatic failover.
+- A root-only backup of the working profile was created with the suffix `.before-endpoint-<UTC_TIMESTAMP>` before replacement.
+- Gluetun was recreated and reached `healthy`.
+- MTProxy was recreated after Gluetun; its `NetworkMode=container:<GLUETUN_CONTAINER_ID>` matched the replacement Gluetun container ID.
+- A control request from MINI-Ubuntu through the LAN HTTP proxy to `https://api.ipify.org` returned HTTP 200 and `<VPS_EGRESS_IPV4>`.
+
+This confirms that the HTTP proxy is again egressing through the VPS. It also demonstrates the distinction between the WireGuard ingress Endpoint and the public egress address reported by the IP-check service. Do not put actual IP addresses or the hostname in this public document.
 
 ### Gluetun in brief
 
