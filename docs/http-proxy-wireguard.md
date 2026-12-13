@@ -1,7 +1,7 @@
 # HTTP proxy through WireGuard on MINI-Ubuntu / HTTP-прокси через WireGuard на MINI-Ubuntu
 
-**Status / Статус:** implemented and operational; follow-up checks are recorded below / реализовано и работает; оставшиеся проверки перечислены ниже  
-**Last verified / Последняя проверка:** 2026-10-16  
+**Status / Статус:** deployed; HTTP-proxy egress revalidation is pending after the VPS Endpoint migration. A read-only test on 2026-12-13 timed out before the Gluetun profile was updated / развёрнуто; проверка исходящего трафика HTTP-прокси после переноса Endpoint VPS ожидает завершения. Проверочный запрос 2026-12-13 до обновления профиля Gluetun завершился тайм-аутом.  
+**Last successful end-to-end verification / Последняя успешная сквозная проверка:** 2026-10-16. VPS WireGuard listen port cross-checked as UDP/443 on 2026-12-13.  
 **Purpose / Назначение:** record the motivation, architecture, deployed configuration, observed behavior, and safe usage of the LAN HTTP proxy / зафиксировать причины создания, архитектуру, действующую конфигурацию, проверенное поведение и правила использования HTTP-прокси в локальной сети.
 
 > **Public-documentation note / Примечание для публичной документации:** concrete public and LAN host addresses are intentionally redacted. Replace the placeholders with the actual values only in local, uncommitted configuration. / Конкретные публичные и локальные адреса узлов намеренно скрыты. Подставлять фактические значения следует только в локальные конфигурации, не публикуемые в репозитории.
