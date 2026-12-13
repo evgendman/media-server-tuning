@@ -40,7 +40,7 @@ MINI-Ubuntu (LAN-IP-МИНИ-ПК)
   ├─ Gluetun firewall / kill switch
   └─ DNS под управлением Gluetun
                 |
-                | WireGuard / UDP 51820
+                | WireGuard / UDP 443
                 v
 VPS (IP-АДРЕС-VPS)
   существующий сервер wg-easy
@@ -113,7 +113,7 @@ services:
 Новый peer был создан в действующем **wg-easy** на VPS. В контейнер передана отдельная рабочая копия профиля; приватный и pre-shared ключи в документ не включаются.
 
 Параметры, не содержащие секретов:
-- Endpoint: **IP-АДРЕС-VPS:51820**;
+- Endpoint: **IP-АДРЕС-VPS:443**;
 - адрес клиента — отдельный адрес в существующей VPN-подсети;
 - рабочий **AllowedIPs**: **0.0.0.0/0**;
 - **PersistentKeepalive**: **25**;
@@ -121,6 +121,17 @@ services:
 - исходная строка DNS из WireGuard-профиля удалена из рабочей копии; DNS обслуживается механизмами Gluetun.
 
 Исходный скачанный профиль находился во временном файле **/tmp/proxy-gateway.conf**; рабочая копия хранится в каталоге, доступном только root, и подключена к контейнеру read-only. После окончательного подтверждения, что исходная копия больше не нужна, её следует удалить, поскольку она содержит приватный ключ клиента.
+
+### Текущий Endpoint, основной и резервный IP
+
+На текущем VPS основной WireGuard-интерфейс `edge0` слушает **UDP/443** (проверено командой `wg show edge0 listen-port` 2026-12-13). Поэтому Endpoint Gluetun должен использовать порт **443**, а не 51820 из прежней версии этой инструкции.
+
+- Основной Endpoint Gluetun задаётся как `<WG_PRIMARY_IPV4>:443`.
+- Резервный адрес того же VPS хранится отдельно как `<WG_BACKUP_IPV4>:443` и используется вручную при необходимости.
+- В одном WireGuard `[Peer]` задаётся один Endpoint; автоматического переключения между двумя IP в таком профиле нет. Для перехода на резервный IP нужно заменить только строку `Endpoint` в рабочей копии профиля, проверить её, затем пересоздать Gluetun и зависимый MTProxy по процедуре ниже.
+- Endpoint — это адрес назначения внешнего UDP-пакета от MINI-Ubuntu к VPS. Он не определяет автоматически публичный IP выхода трафика из VPS: адрес выхода зависит от маршрутизации и SNAT/NAT на VPS. Его нужно отдельно измерять HTTP-запросом через LAN-прокси.
+
+Не переносить в публичную документацию фактические IP-адреса VPS. Перед изменением сверять порт с работающим сервером командой `wg show edge0 listen-port`.
 
 ### Кратко о Gluetun
 
@@ -295,7 +306,7 @@ MINI-Ubuntu (LAN-IP-OF-MINI-PC)
   ├─ Gluetun firewall / kill switch
   └─ DNS managed by Gluetun
                 |
-                | WireGuard / UDP 51820
+                | WireGuard / UDP 443
                 v
 VPS (VPS-IP-ADDRESS)
   existing wg-easy server
@@ -368,7 +379,7 @@ Gluetun's built-in HTTP proxy is used instead of installing Tinyproxy separately
 A new peer was created in the existing **wg-easy** instance on the VPS. A separate working copy of the client profile is mounted into the container. No private or pre-shared key is included in this document.
 
 Non-secret parameters:
-- Endpoint: **VPS-IP-ADDRESS:51820**;
+- Endpoint: **VPS-IP-ADDRESS:443**;
 - client address: a dedicated address in the existing VPN subnet;
 - working **AllowedIPs**: **0.0.0.0/0**;
 - **PersistentKeepalive**: **25**;
@@ -376,6 +387,17 @@ Non-secret parameters:
 - the original DNS line from the WireGuard profile was removed from the working copy; DNS is managed by Gluetun.
 
 The downloaded original profile was temporarily stored at **/tmp/proxy-gateway.conf**. The working copy is stored in a root-only directory and mounted read-only in the container. Once it is confirmed that the original copy is no longer needed, it should be removed because it contains the client's private key.
+
+### Current Endpoint, primary and backup IP
+
+The current VPS WireGuard interface `edge0` listens on **UDP/443** (checked with `wg show edge0 listen-port` on 2026-12-13). Gluetun's Endpoint must therefore use port **443**, not 51820 from the previous version of this document.
+
+- The active Gluetun Endpoint is `<WG_PRIMARY_IPV4>:443`.
+- Keep the other VPS address separately as the manual fallback `<WG_BACKUP_IPV4>:443`.
+- A WireGuard `[Peer]` has one Endpoint; this profile does not provide automatic failover between two IP addresses. To use the backup, replace only the `Endpoint` line in the working profile, validate it, then recreate Gluetun and its dependent MTProxy service using the lifecycle procedure below.
+- The Endpoint is the destination of MINI-Ubuntu's outer UDP packets. It does not by itself determine the public egress IP of traffic leaving the VPS; that address depends on VPS routing and SNAT/NAT. Measure egress separately with an HTTP request through the LAN proxy.
+
+Do not publish the actual VPS addresses in this repository. Before changing the profile, verify the live server port with `wg show edge0 listen-port`.
 
 ### Gluetun in brief
 
